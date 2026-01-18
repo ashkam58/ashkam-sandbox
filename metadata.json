@@ -1,0 +1,5 @@
+{
+  "name": "Sandboxed HTML Runner",
+  "description": "A secure, sandboxed HTML/JS execution environment with React interoperability, confetti effects, and fullscreen capabilities.",
+  "requestFramePermissions": []
+}
