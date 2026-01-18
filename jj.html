@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tag Builder Rush: Dee Dee's Glitch</title>
+    <style>
+        /* --- DEXTER'S LAB THEME --- */
+        :root {
+            --lab-purple: #2a0a5e;
+            --lab-green: #39ff14;
+            --lab-orange: #ff6600;
+            --lab-glass: rgba(255, 255, 255, 0.1);
+            --bg-dark: #0f0f1a;
+            --font-code: 'Courier New', monospace;
+            --font-display: 'Verdana', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: white;
+            font-family: var(--font-display);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- HEADER & HUD --- */
+        header {
+            width: 100%;
+            background: linear-gradient(90deg, var(--lab-purple), #4b0082);
+            padding: 15px;
+            text-align: center;
+            border-bottom: 4px solid var(--lab-green);
+            box-shadow: 0 0 20px var(--lab-green);
+            z-index: 10;
+        }
+
+        h1 { margin: 0; font-style: italic; text-transform: uppercase; letter-spacing: 2px; }
+        .subtitle { font-size: 0.8rem; color: var(--lab-orange); }
+
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            width: 90%;
+            max-width: 800px;
+            margin-top: 20px;
+            font-family: var(--font-code);
+            font-weight: bold;
+        }
+
+        .hud-box {
+            background: rgba(0,0,0,0.5);
+            border: 2px solid var(--lab-green);
+            padding: 10px 20px;
+            border-radius: 8px;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        #timer { color: var(--lab-orange); font-size: 1.5rem; }
+        #level-display { color: #00ffff; }
+
+        /* --- GAME BOARD --- */
+        #game-board {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+            width: 90%;
+            max-width: 900px;
+            height: 60vh;
+        }
+
+        .panel {
+            flex: 1;
+            background: var(--lab-glass);
+            border: 2px dashed #555;
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .panel h3 {
+            text-align: center;
+            margin-top: 0;
+            color: #ddd;
+            border-bottom: 1px solid #555;
+            padding-bottom: 10px;
+        }
+
+        /* Inventory (Left) */
+        #inventory-zone { border-color: var(--lab-orange); }
+        
+        /* Editor (Right) */
+        #editor-zone { 
+            border-color: var(--lab-green); 
+            background: rgba(0, 20, 0, 0.3);
+            counter-reset: line;
+        }
+
+        /* --- DRAGGABLE TAGS --- */
+        .tag {
+            background: #eee;
+            color: #333;
+            font-family: var(--font-code);
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            cursor: grab;
+            border-left: 5px solid #999;
+            font-weight: bold;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .tag:active { cursor: grabbing; transform: scale(0.98); }
+        .tag.nested-1 { margin-left: 20px; border-left-color: var(--lab-purple); }
+        .tag.nested-2 { margin-left: 40px; border-left-color: var(--lab-orange); }
+
+        /* While dragging */
+        .dragging { opacity: 0.5; border: 2px dashed yellow; }
+
+        /* --- BUTTONS & FEEDBACK --- */
+        #controls { margin-top: 20px; }
+        
+        .btn {
+            background: var(--lab-green);
+            color: black;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 50px;
+            text-transform: uppercase;
+            box-shadow: 0 0 15px var(--lab-green);
+            transition: transform 0.1s;
+        }
+
+        .btn:hover { transform: scale(1.05); background: #fff; }
+        .btn:active { transform: scale(0.95); }
+
+        /* --- ANIMATIONS --- */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
+        .shake-screen { animation: shake 0.5s; background-color: #300 !important; }
+
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            font-weight: 900;
+            text-shadow: 4px 4px 0px #000;
+            display: none;
+            z-index: 100;
+        }
+
+        .success-msg { color: var(--lab-green); }
+        .fail-msg { color: red; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Tag Builder Rush</h1>
+        <div class="subtitle">SYSTEM STATUS: CRITICAL // DEE DEE INTERFERENCE DETECTED</div>
+    </header>
+
+    <div id="hud">
+        <div class="hud-box">LEVEL: <span id="level-display">1</span></div>
+        <div class="hud-box">TIME: <span id="timer">30</span>s</div>
+    </div>
+
+    <div id="game-board">
+        <div class="panel" id="inventory-zone">
+            <h3>SCRAMBLED DATA</h3>
+            </div>
+
+        <div class="panel" id="editor-zone">
+            <h3>MAIN FRAME (DROP HERE)</h3>
+            </div>
+    </div>
+
+    <div id="controls">
+        <button class="btn" onclick="checkCode()">COMPILE CODE</button>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        /* --- GAME DATA --- */
+        const levels = [
+            {
+                id: 1,
+                name: "The Skeleton",
+                time: 30,
+                tags: [
+                    { text: "</html>", id: "html-end", indent: 0 },
+                    { text: "<body>", id: "body-start", indent: 1 },
+                    { text: "<html>", id: "html-start", indent: 0 },
+                    { text: "</body>", id: "body-end", indent: 1 }
+                ],
+                correctOrder: ["html-start", "body-start", "body-end", "html-end"]
+            },
+            {
+                id: 2,
+                name: "The Brain",
+                time: 45,
+                tags: [
+                    { text: "</h1>", id: "h1-end", indent: 2 },
+                    { text: "<html>", id: "html-start", indent: 0 },
+                    { text: "<h1>Dexter's Lab</h1>", id: "h1-full", indent: 2 }, // Simplified for gameplay
+                    { text: "<body>", id: "body-start", indent: 1 },
+                    { text: "</html>", id: "html-end", indent: 0 },
+                    { text: "</body>", id: "body-end", indent: 1 }
+                ],
+                correctOrder: ["html-start", "body-start", "h1-full", "body-end", "html-end"]
+            },
+             {
+                id: 3,
+                name: "The Image",
+                time: 45,
+                tags: [
+                    { text: "<img src='dee_dee.jpg'>", id: "img-tag", indent: 2 },
+                    { text: "<body>", id: "body-start", indent: 1 },
+                    { text: "</body>", id: "body-end", indent: 1 },
+                    { text: "<html>", id: "html-start", indent: 0 },
+                    { text: "</html>", id: "html-end", indent: 0 }
+                ],
+                correctOrder: ["html-start", "body-start", "img-tag", "body-end", "html-end"]
+            }
+        ];
+
+        /* --- STATE VARIABLES --- */
+        let currentLevelIndex = 0;
+        let timeLeft = 30;
+        let timerInterval;
+        let isPlaying = false;
+
+        /* --- DOM ELEMENTS --- */
+        const inventory = document.getElementById('inventory-zone');
+        const editor = document.getElementById('editor-zone');
+        const timerDisplay = document.getElementById('timer');
+        const levelDisplay = document.getElementById('level-display');
+        const messageDisplay = document.getElementById('message');
+        const body = document.body;
+
+        /* --- INITIALIZE GAME --- */
+        function initLevel(levelIndex) {
+            if (levelIndex >= levels.length) {
+                victory();
+                return;
+            }
+
+            // Reset state
+            currentLevelIndex = levelIndex;
+            const levelData = levels[levelIndex];
+            timeLeft = levelData.time;
+            timerDisplay.innerText = timeLeft;
+            levelDisplay.innerText = levelData.id;
+            
+            // Clear boards
+            inventory.innerHTML = '<h3>SCRAMBLED DATA</h3>';
+            editor.innerHTML = '<h3>MAIN FRAME (DROP HERE)</h3>';
+            messageDisplay.style.display = "none";
+            body.classList.remove('shake-screen');
+
+            // Shuffle tags for difficulty
+            const shuffledTags = [...levelData.tags].sort(() => Math.random() - 0.5);
+
+            // Create Tag Elements
+            shuffledTags.forEach(tag => {
+                const el = document.createElement('div');
+                el.classList.add('tag');
+                el.setAttribute('draggable', 'true');
+                el.innerText = tag.text;
+                el.dataset.id = tag.id;
+                
+                // Add visual indentation hint (optional mechanic)
+                if(tag.indent === 1) el.classList.add('nested-1');
+                if(tag.indent === 2) el.classList.add('nested-2');
+
+                // Drag Events
+                el.addEventListener('dragstart', () => {
+                    el.classList.add('dragging');
+                });
+                el.addEventListener('dragend', () => {
+                    el.classList.remove('dragging');
+                });
+
+                inventory.appendChild(el);
+            });
+
+            startTimer();
+        }
+
+        /* --- DRAG AND DROP LOGIC --- */
+        const containers = [inventory, editor];
+
+        containers.forEach(container => {
+            container.addEventListener('dragover', e => {
+                e.preventDefault(); // Enable dropping
+                const afterElement = getDragAfterElement(container, e.clientY);
+                const draggable = document.querySelector('.dragging');
+                if (afterElement == null) {
+                    container.appendChild(draggable);
+                } else {
+                    container.insertBefore(draggable, afterElement);
+                }
+            });
+        });
+
+        // Helper to determine insert position
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.tag:not(.dragging)')];
+
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        /* --- GAME LOGIC --- */
+        function startTimer() {
+            clearInterval(timerInterval);
+            isPlaying = true;
+            timerInterval = setInterval(() => {
+                if(!isPlaying) return;
+                timeLeft--;
+                timerDisplay.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    gameOver();
+                }
+            }, 1000);
+        }
+
+        function checkCode() {
+            if(!isPlaying) return;
+
+            const currentTags = [...editor.querySelectorAll('.tag')];
+            const correctOrder = levels[currentLevelIndex].correctOrder;
+
+            // 1. Check if all tags are present
+            if (currentTags.length !== correctOrder.length) {
+                triggerGlitch("MISSING DATA!");
+                return;
+            }
+
+            // 2. Check Order
+            let isCorrect = true;
+            for (let i = 0; i < correctOrder.length; i++) {
+                if (currentTags[i].dataset.id !== correctOrder[i]) {
+                    isCorrect = false;
+                    break;
+                }
+            }
+
+            if (isCorrect) {
+                levelComplete();
+            } else {
+                triggerGlitch("SYNTAX ERROR!");
+            }
+        }
+
+        function triggerGlitch(text) {
+            // Visual Shake
+            body.classList.add('shake-screen');
+            setTimeout(() => body.classList.remove('shake-screen'), 500);
+            
+            // Text Feedback
+            messageDisplay.innerText = text;
+            messageDisplay.className = "fail-msg";
+            messageDisplay.style.display = "block";
+            setTimeout(() => messageDisplay.style.display = "none", 1000);
+            
+            // Penalty
+            timeLeft -= 5;
+            timerDisplay.innerText = timeLeft;
+        }
+
+        function levelComplete() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            messageDisplay.innerText = "SUPERB!";
+            messageDisplay.className = "success-msg";
+            messageDisplay.style.display = "block";
+            
+            setTimeout(() => {
+                initLevel(currentLevelIndex + 1);
+            }, 2000);
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            messageDisplay.innerHTML = "SYSTEM FAIL<br><span style='font-size:1rem'>Refresh to Retry</span>";
+            messageDisplay.className = "fail-msg";
+            messageDisplay.style.display = "block";
+            body.style.backgroundColor = "#500";
+            inventory.innerHTML = "";
+            editor.innerHTML = "";
+        }
+
+        function victory() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            messageDisplay.innerHTML = "LAB RESTORED!<br><span style='font-size:1rem'>Dee Dee expelled.</span>";
+            messageDisplay.className = "success-msg";
+            messageDisplay.style.display = "block";
+            body.style.backgroundColor = "#050";
+        }
+
+        /* --- START --- */
+        initLevel(0);
+
+    </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import SandboxedRunner from './components/SandboxedRunner';
-import { Code2, Sparkles, AlertCircle, FileJson, FileCode2 } from 'lucide-react';
+import { Code2, Sparkles, AlertCircle, FileJson, FileCode2, Share2, Copy, Check } from 'lucide-react';
 
 const HTML_DEFAULT = `<!DOCTYPE html>
 <html>
@@ -178,11 +178,53 @@ export default function ReactionGame() {
 
 function App() {
   const [code, setCode] = useState(REACT_EXAMPLE);
+  const [isSaving, setIsSaving] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    if (id) {
+      fetch(`/api/games/${id}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.content) setCode(data.content);
+        })
+        .catch(err => console.error('Failed to load game:', err));
+    }
+  }, []);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: code }),
+      });
+      const data = await res.json();
+      if (data.id) {
+        const url = `${window.location.origin}/?id=${data.id}`;
+        setShareUrl(url);
+      }
+    } catch (error) {
+      alert('Failed to save game');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 p-4 md:p-8 font-sans">
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 h-[calc(100vh-4rem)]">
-        
+
         {/* Left Column: Editor */}
         <div className="flex flex-col space-y-4">
           <header className="flex items-center justify-between mb-2">
@@ -195,16 +237,24 @@ function App() {
                 <p className="text-sm text-slate-400">Edit HTML or React code</p>
               </div>
             </div>
-            
+
             <div className="flex space-x-2">
-              <button 
+              <button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white rounded-md transition-colors disabled:opacity-50"
+              >
+                <Share2 size={14} />
+                <span>{isSaving ? 'Saving...' : 'Share'}</span>
+              </button>
+              <button
                 onClick={() => setCode(HTML_DEFAULT)}
                 className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md transition-colors"
               >
                 <FileCode2 size={14} />
                 <span>HTML</span>
               </button>
-              <button 
+              <button
                 onClick={() => setCode(REACT_EXAMPLE)}
                 className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md transition-colors"
               >
@@ -213,6 +263,22 @@ function App() {
               </button>
             </div>
           </header>
+
+          {shareUrl && (
+            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-3 mb-2 flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-sm text-emerald-200 truncate mr-2">
+                <span className="font-semibold shrink-0">Share Link:</span>
+                <span className="truncate opacity-80">{shareUrl}</span>
+              </div>
+              <button
+                onClick={copyToClipboard}
+                className="p-1.5 hover:bg-emerald-500/20 rounded-md text-emerald-300 transition-colors"
+                title="Copy link"
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+              </button>
+            </div>
+          )}
 
           <div className="flex-1 relative group rounded-xl overflow-hidden border border-slate-800 bg-slate-900 shadow-xl">
             <div className="absolute top-0 left-0 right-0 h-8 bg-slate-800 flex items-center px-4 border-b border-slate-700 text-xs text-slate-400 select-none z-10">
@@ -253,10 +319,10 @@ function App() {
           </header>
 
           <div className="flex-1 h-full min-h-[500px]">
-            <SandboxedRunner 
-              htmlContent={code} 
+            <SandboxedRunner
+              htmlContent={code}
               className="h-full"
-              title="Interactive Output" 
+              title="Interactive Output"
             />
           </div>
         </div>
